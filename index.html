@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Email Verifier</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>Verification email </h1>
+        <h1>by JOPH </h1>
+        <form id="uploadForm" enctype="multipart/form-data">
+            <input type="file" id="file" accept=".xlsx" required>
+            <button type="submit">Upload XLSX</button>
+        </form>
+        <div id="uploadResult"></div>
+        <button id="processBtn" style="display:none;">verification proccess</button>
+        <div id="results"></div>
+        <button id="downloadBtn" style="display:none;">Download result</button>
+    </div>
+
+    <script>
+        let uploadedFilename = '';
+        let resultFilename = '';
+
+        document.getElementById('uploadForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const formData = new FormData();
+            formData.append('file', document.getElementById('file').files[0]);
+            
+            fetch('/upload', { method: 'POST', body: formData })
+            .then(response => response.json())
+            .then(data => {
+                const resultDiv = document.getElementById('uploadResult');
+                if (data.status === 'success') {
+                    resultDiv.innerHTML = `<p class="success">Upload sucsess. Email data is found: ${data.emails.length}</p>`;
+                    uploadedFilename = data.filename;
+                    document.getElementById('processBtn').style.display = 'block';
+                } else {
+                    resultDiv.innerHTML = `<p class="error">${data.message}</p>`;
+                }
+            });
+        });
+
+        document.getElementById('processBtn').addEventListener('click', function() {
+            fetch('/process', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({ filename: uploadedFilename })
+            })
+            .then(response => response.json())
+            .then(data => {
+                const resultsDiv = document.getElementById('results');
+                if (data.status === 'success') {
+                    let html = '<h2>Verification Result:</h2><table><tr><th>Email</th><th>Status</th><th>Pesan</th></tr>';
+                    data.results.forEach(result => {
+                        html += `<tr><td>${result.email}</td><td>${result.status}</td><td>${result.message}</td></tr>`;
+                    });
+                    html += '</table>';
+                    resultsDiv.innerHTML = html;
+                    resultFilename = data.result_filename;
+                    document.getElementById('downloadBtn').style.display = 'block';
+                } else {
+                    resultsDiv.innerHTML = `<p class="error">${data.message}</p>`;
+                }
+            });
+        });
+
+        document.getElementById('downloadBtn').addEventListener('click', function() {
+            window.location.href = `/download/${resultFilename}`;
+        });
+    </script>
+</body>
+</html>
